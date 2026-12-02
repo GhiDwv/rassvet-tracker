@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Трекер «Рассвет»</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* VOICE: calm, precise, instrument-like; a night-sky observatory log.
+   IDEA: a mission-control wall at pre-dawn: the globe is the main screen.
+   PICTURE: a live 3D globe with two orbital planes and moving satellites.
+   COLOUR and TYPE: night ink #08121b, sea-glass #5fd3c4 (launch 1), dawn coral #ff7d5c (launch 2); Unbounded + IBM Plex Sans.
+   LAYOUT: hero with title, live figures and the globe; then map, altitudes, table, notes. */
+:root{color-scheme:dark;--bg:#08121b;--bg2:#0d1c28;--line:#1f3242;--ink:#e9f0f4;--dim:#93a8b6;--c1:#5fd3c4;--c2:#ff7d5c;--land:#18303f;--sea:#0b1a25}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Unbounded,system-ui,sans-serif;font-weight:700;line-height:1.05;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,5vw,52px)}h2{font-size:clamp(24px,3vw,34px);margin-bottom:8px}
+a{color:var(--c1)}
+.wrap{max-width:1240px;margin:0 auto}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.alt{background:var(--bg2);border-block:1px solid var(--line)}
+header{position:sticky;top:0;z-index:5;background:rgba(8,18,27,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;flex-wrap:wrap;gap:6px 20px;align-items:center;padding:10px max(5vw,16px)}
+.logo{font-family:Unbounded;font-weight:700;font-size:17px;display:flex;align-items:center;gap:8px;margin-right:auto}
+.logo i{width:14px;height:14px;border-radius:50%;background:radial-gradient(circle at 30% 30%,#ffd2c2,var(--c2));box-shadow:0 0 12px var(--c2)}
+nav{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:15px}nav a{color:var(--dim);text-decoration:none;padding:8px 0}nav a:hover{color:var(--ink)}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,4vw,48px);align-items:center}
+.lead{color:var(--dim);font-size:17px;max-width:46ch;margin:16px 0 24px}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 24px;margin:0 0 22px}
+.stats b{display:block;font-family:Unbounded;font-size:clamp(28px,3.4vw,40px);line-height:1}.stats span{color:var(--dim);font-size:14px}
+.keys{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px;color:var(--dim)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:0}
+.clock{margin-top:14px;font-size:14px;color:var(--dim)}.clock b{color:var(--ink);font-weight:500;white-space:nowrap}
+.fig{position:relative;min-height:340px}.fig>canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#globeFig{aspect-ratio:1/1;max-height:640px;cursor:grab}
+#mapFig{aspect-ratio:2/1;min-height:180px;border-radius:10px;overflow:hidden;border:1px solid var(--line)}
+.note{font-size:14px;color:var(--dim);max-width:70ch}
+.ctrls{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+.ctrls label,.seg button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:22px;background:var(--bg);color:var(--ink);font:inherit;font-size:15px;cursor:pointer}
+.ctrls input{width:18px;height:18px;accent-color:var(--c1)}
+.seg{display:inline-flex;gap:0}.seg button{border-radius:0}.seg button:first-child{border-radius:22px 0 0 22px}.seg button:last-child{border-radius:0 22px 22px 0}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,label:focus-within,a:focus-visible,tr:focus-visible{outline:2px solid var(--c1);outline-offset:2px}
+.tip{position:absolute;z-index:2;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;line-height:1.35;padding:6px 9px;border-radius:6px;white-space:nowrap}
+.empty{position:absolute;inset:38px 0 auto 0;text-align:center;color:var(--dim);margin:0;padding:0 16px}
+#histFig{min-height:420px}
+.sel{margin-top:14px;display:flex;flex-wrap:wrap;gap:6px 22px;font-size:15px;color:var(--dim);min-height:24px}.sel b{color:var(--ink);font-weight:600}
+.alts{margin-top:8px}
+.arow{display:grid;grid-template-columns:7.5em minmax(0,1fr) 4.5em;align-items:center;gap:10px;padding:3px 0;font-size:14px;cursor:pointer;border-radius:6px}
+.arow:hover,.arow.on{background:rgba(255,255,255,.05)}
+.arow .n{white-space:nowrap;color:var(--dim)}.arow.on .n{color:var(--ink);font-weight:600}
+.trk{position:relative;height:16px}
+.trk i{position:absolute;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%}
+.trk s{position:absolute;top:50%;height:2px;margin-top:-1px;opacity:.55;text-decoration:none}
+.arow .v{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.axis{position:relative;height:30px;margin-left:calc(7.5em + 10px);margin-right:calc(4.5em + 10px);font-size:13px;color:var(--dim);border-top:1px solid var(--line)}
+.axis span{position:absolute;top:6px;transform:translateX(-50%);white-space:nowrap}
+.tgt{position:absolute;top:-4px;bottom:-4px;border-left:1px dashed var(--ink);opacity:.5;pointer-events:none}
+.altbox{position:relative}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:500;color:var(--dim);cursor:pointer;user-select:none;position:sticky;top:0;background:var(--bg)}
+th[aria-sort]{color:var(--ink)}th[aria-sort=ascending]::after{content:" ↑"}th[aria-sort=descending]::after{content:" ↓"}
+tbody tr{cursor:pointer}tbody tr:hover{background:rgba(255,255,255,.04)}tbody tr.on{background:rgba(95,211,196,.12)}
+.low{color:var(--c2)}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.cols h3{font-size:17px;margin:0 0 6px}.cols p{margin:0;color:var(--dim);font-size:15px}
+footer{padding:22px max(5vw,16px);color:var(--dim);font-size:14px;border-top:1px solid var(--line)}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){nav{font-size:14px;gap:2px 10px}.arow{grid-template-columns:5.6em minmax(0,1fr) 3.8em;font-size:13px}.axis{margin-left:calc(5.6em + 10px);margin-right:calc(3.8em + 10px)}table{font-size:13px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><div class="logo"><i></i>Трекер «Рассвет»</div>
+<nav><a href="#globe">Глобус</a><a href="#hist">Історія</a><a href="#map">Карта</a><a href="#alt">Висота</a><a href="#table">Таблиця</a><a href="#about">Про проєкт</a></nav></div></header>
+
+<section class="band" id="globe"><div class="wrap hero">
+<div>
+<h1>Де зараз супутники «Рассвет»</h1>
+<p class="lead">Неофіційний трекер низькоорбітального угруповання Бюро 1440. Положення рахуються у вашому браузері з орбітальних елементів NORAD.</p>
+<div class="stats" id="stats"></div>
+<div class="keys" id="keys"></div>
+<p class="clock">Зараз <b id="utc">—</b> UTC · дані оновлено <b id="epoch">—</b><span id="stale" class="low"></span></p>
+</div>
+<div class="fig" id="globeFig"><canvas id="globeCv" aria-label="Глобус з орбітами супутників" role="img"></canvas></div>
+</div></section>
+
+<section class="band alt" id="hist"><div class="wrap">
+<h2>Як піднімалися супутники</h2>
+<p class="note">Висота кожного апарата за всіма наборами елементів в архіві. Наведіть курсор на лінію, щоб побачити значення; натисніть, щоб вибрати апарат.</p>
+<div class="ctrls">
+<span class="seg" role="group" aria-label="Величина"><button data-q="hm" aria-pressed="true">Середня висота</button><button data-q="hp" aria-pressed="false">Перигей</button><button data-q="ha" aria-pressed="false">Апогей</button></span>
+<span class="seg" role="group" aria-label="Колір"><button data-c="l" aria-pressed="true">Колір за запуском</button><button data-c="s" aria-pressed="false">За апаратом</button></span>
+<label><input type="checkbox" id="optDec" checked>Зійшлі з орбіти</label>
+</div>
+<div class="fig" id="histFig"><canvas id="histCv" aria-label="Графік висоти орбіт у часі" role="img"></canvas><div id="tip" class="tip" hidden></div><p id="histEmpty" class="empty" hidden></p></div>
+</div></section>
+
+<section class="band" id="map"><div class="wrap">
+<h2>Карта</h2>
+<p class="note">Точки — положення зараз, лінії — траса на пів витка вперед і назад. Натисніть на супутник, щоб вибрати його.</p>
+<div class="ctrls">
+<label><input type="checkbox" id="optTrack" checked>Траси</label>
+<label><input type="checkbox" id="optFoot">Зони видимості (кут місця 25°)</label>
+<label><input type="checkbox" id="optLabels">Підписи</label>
+<span class="seg" role="group" aria-label="Фільтр запуску"><button data-l="0" aria-pressed="true">Усі</button><button data-l="1" aria-pressed="false">Запуск 1</button><button data-l="2" aria-pressed="false">Запуск 2</button></span>
+</div>
+<div class="fig" id="mapFig"><canvas id="mapCv" aria-label="Карта світу з положенням супутників" role="img"></canvas></div>
+<div class="sel" id="sel"></div>
+</div></section>
+
+<section class="band alt" id="alt"><div class="wrap">
+<h2 id="altTitle">Висота орбіт</h2>
+<p class="note">Середня висота кожного апарата; риска показує розмах від перигею до апогею. Пунктир — робоча орбіта, на яку вийшла більшість.</p>
+<div class="ctrls"><span class="seg" role="group" aria-label="Сортування"><button data-s="n" aria-pressed="true">За номером</button><button data-s="h" aria-pressed="false">За висотою</button></span></div>
+<div class="altbox"><div class="alts" id="alts"></div><div class="axis" id="axis"></div></div>
+</div></section>
+
+<section class="band" id="table"><div class="wrap">
+<h2>Таблиця</h2>
+<p class="note">Натисніть на заголовок стовпця, щоб відсортувати. Висоти над екваторіальним радіусом Землі (6378 км). Темп — зміна середньої висоти за останні 7 днів.</p>
+<div class="scroll" style="margin-top:16px"><table id="tbl"><thead><tr></tr></thead><tbody></tbody></table></div>
+</div></section>
+
+<section class="band alt" id="about"><div class="wrap">
+<h2>Про проєкт</h2>
+<div class="cols" style="margin-top:18px">
+<div><h3>Угруповання</h3><p id="aboutGroup">«Рассвет-3» — низькоорбітальна система супутникового зв'язку ТОВ «Бюро 1440».</p></div>
+<div><h3>Розрахунок</h3><p>Орбітальні елементи — з каталогу CelesTrak (NORAD). Положення в реальному часі — модель SGP4 (бібліотека satellite.js). Велика піввісь, перигей і апогей — із середнього руху та ексцентриситету.</p></div>
+<div><h3>Оновлення</h3><p>Кожні 6 годин GitHub Actions завантажує свіжі елементи з CelesTrak, додає нові набори в архів і перепубліковує сайт. Історію з дня запуску можна одноразово завантажити зі Space-Track.</p></div>
+</div>
+</div></section>
+
+<footer><div class="wrap">Неофіційний проєкт, не пов'язаний з ТОВ «Бюро 1440». Дані: CelesTrak / NORAD. Контури суходолу: Natural Earth.</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/satellite.js/5.0.0/satellite.min.js"></script>
+<script>
+(async()=>{
+const RE=6378.137, MU=398600.4418, D2R=Math.PI/180, PAL=['#5fd3c4','#ff7d5c','#f2c94c','#a493ff','#7fd67f','#ff9ecb','#6cb6ff','#d9a066'];
+const S=window.satellite, $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtD=d=>d.toISOString().slice(0,10).split('-').reverse().join('.');
+const num=s=>parseInt(String(s).split(' ').pop())||0;
+const orb=(n,e)=>{const w=n*2*Math.PI/86400,a=Math.cbrt(MU/(w*w));return {a,hm:a-RE,hp:a*(1-e)-RE,ha:a*(1+e)-RE}};
+const J=u=>fetch(u,{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error(u);return r.json()});
+
+let EL,SC,HI;
+try{[EL,SC,HI]=await Promise.all([J('data/elements.json'),J('data/satcat.json'),J('data/history.json')])}
+catch(e){document.querySelector('.lead').textContent='Не вдалося завантажити дані. Спробуйте оновити сторінку.';return}
+
+/* launches and catalogue */
+const cat=SC.satcat.filter(r=>r.OBJECT_TYPE==='PAY');
+const lkey=id=>String(id).slice(0,8);
+const launches=[...new Set(cat.map(r=>lkey(r.OBJECT_ID)))].sort().map((k,ix)=>({k,ix:ix+1,date:cat.find(r=>lkey(r.OBJECT_ID)===k).LAUNCH_DATE,n:cat.filter(r=>lkey(r.OBJECT_ID)===k).length}));
+const L=Object.fromEntries(launches.map(l=>[l.k,l]));
+const colL=k=>PAL[(L[k]?L[k].ix-1:0)%PAL.length];
+const dDate=s=>s?s.split('-').reverse().join('.'):'';
+$('keys').innerHTML=launches.map(l=>`<span><i class="dot" style="background:${colL(l.k)}"></i>Запуск ${l.ix} · ${dDate(l.date)}</span>`).join('');
+const decayed=cat.filter(r=>r.DECAY_DATE);
+$('aboutGroup').textContent=`«Рассвет-3» — низькоорбітальна система супутникового зв'язку ТОВ «Бюро 1440». Запусків: ${launches.length}, апаратів: ${cat.length}.`+(decayed.length?` Зійшли з орбіти: ${decayed.map(r=>`«${r.OBJECT_NAME.replace('RASSVET','Рассвет')}» (${dDate(r.DECAY_DATE)})`).join(', ')}.`:'');
+document.querySelectorAll('[data-l]').forEach(b=>b.remove());
+const seg=document.querySelector('[aria-label="Фільтр запуску"]');
+seg.innerHTML=['<button data-l="" aria-pressed="true">Усі</button>',...launches.map(l=>`<button data-l="${l.k}" aria-pressed="false">Запуск ${l.ix}</button>`)].join('');
+
+/* TLE from OMM for satellite.js */
+const fx=(v,d,w)=>v.toFixed(d).padStart(w,' ');
+function sci(v){if(!v)return ' 00000-0';let e=Math.floor(Math.log10(Math.abs(v)))+1,m=Math.round(Math.abs(v)/10**e*1e5);if(m>=1e5){m=Math.round(m/10);e++}return (v<0?'-':' ')+String(m).padStart(5,'0')+(e<0?'-':'+')+Math.abs(e)}
+function toRec(g){const ep=new Date(g.EPOCH+'Z'),yr=ep.getUTCFullYear(),doy=(ep-Date.UTC(yr,0,1))/864e5+1,nd=g.MEAN_MOTION_DOT||0;
+  const l1='1 00000U 00000A   '+String(yr%100).padStart(2,'0')+doy.toFixed(8).padStart(12,'0')+' '+(nd<0?'-':' ')+Math.abs(nd).toFixed(8).slice(1)+'  00000+0 '+sci(g.BSTAR||0)+' 0  9990';
+  const l2='2 00000 '+fx(g.INCLINATION,4,8)+' '+fx(g.RA_OF_ASC_NODE,4,8)+' '+String(Math.round(g.ECCENTRICITY*1e7)).padStart(7,'0')+' '+fx(g.ARG_OF_PERICENTER,4,8)+' '+fx(g.MEAN_ANOMALY,4,8)+' '+fx(g.MEAN_MOTION,8,11)+'    00';
+  return S.twoline2satrec(l1,l2)}
+
+/* history series for every catalogued satellite */
+const series=cat.map(r=>{const rows=(HI.sats[String(r.NORAD_CAT_ID)]||[]).map(x=>({t:new Date(x[0]+'Z'),...orb(x[1],x[2])}));return {norad:r.NORAD_CAT_ID,name:r.OBJECT_NAME,num:num(r.OBJECT_NAME),lk:lkey(r.OBJECT_ID),dec:!!r.DECAY_DATE,rows}}).sort((a,b)=>a.num-b.num);
+const SER=Object.fromEntries(series.map(s=>[s.norad,s]));
+function rate(s){const r=SER[s.norad]?.rows||[];if(r.length<2)return null;const t1=+r[r.length-1].t,w=r.filter(x=>t1-x.t<=7*864e5);if(w.length<2)return null;
+  const xs=w.map(x=>(x.t-t1)/864e5),ys=w.map(x=>x.hm),mx=d3.mean(xs),my=d3.mean(ys),den=d3.sum(xs,x=>(x-mx)**2);return den?d3.sum(xs,(x,i)=>(x-mx)*(ys[i]-my))/den:null}
+
+/* live satellites */
+const sats=EL.gp.filter(g=>!cat.find(r=>r.NORAD_CAT_ID===g.NORAD_CAT_ID&&r.DECAY_DATE)).map((g,i)=>{const o=orb(g.MEAN_MOTION,g.ECCENTRICITY);
+  const s={i,name:g.OBJECT_NAME,num:num(g.OBJECT_NAME),norad:g.NORAD_CAT_ID,lk:lkey(g.OBJECT_ID),epoch:new Date(g.EPOCH+'Z'),...o,inc:g.INCLINATION,raan:g.RA_OF_ASC_NODE,per:1440/g.MEAN_MOTION,rec:toRec(g)};
+  s.low=s.hm<490;s.launch=L[s.lk]?.ix||0;s.col=colL(s.lk);s.nset=SER[s.norad]?.rows.length||0;s.rate=rate(s);return s});
+let sel=null,filt='',land=null;
+const upd=new Date(EL.updated),epochMax=new Date(Math.max(...sats.map(s=>s.epoch)));
+$('epoch').textContent=fmtD(upd);
+if(Date.now()-epochMax>3*864e5)$('stale').textContent=` · найсвіжіші елементи від ${fmtD(epochMax)}, положення можуть бути неточними`;
+const vis=s=>!filt||s.lk===filt;
+function pos(s,t){const p=S.propagate(s.rec,t);if(!p||!p.position)return null;const g=S.gstime(t),geo=S.eciToGeodetic(p.position,g),v=p.velocity;
+  return {lat:geo.latitude/D2R,lon:geo.longitude/D2R,h:geo.height,ecf:S.eciToEcf(p.position,g),v:v?Math.hypot(v.x,v.y,v.z):0}}
+
+const good=sats.filter(s=>!s.low),onWork=good.length,workAlt=Math.round(d3.median(good,s=>s.hm)||510);
+$('stats').innerHTML=[[sats.length,'на орбіті з '+cat.length+' запущених'],[launches.length,'пакетні запуски'],[onWork,'на робочій орбіті ≈'+workAlt+' км'],[sats.length-onWork,'нижче робочої орбіти']].map(([v,l])=>`<div><b>${v}</b><span>${esc(l)}</span></div>`).join('');
+
+function fit(cv){const r=cv.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);if(cv.width!==Math.round(r.width*dpr)||cv.height!==Math.round(r.height*dpr)){cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr)}const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);return [c,r.width,r.height]}
+
+let now=new Date(),P=[],rings=[],tracks=[];
+function tick(){now=new Date();P=sats.map(s=>pos(s,now));$('utc').textContent=now.toISOString().slice(0,19).replace('T',' ');showSel()}
+function slow(){const g=S.gstime(now);
+  rings=sats.map(s=>{const pts=[];for(let k=0;k<=96;k++){const p=S.propagate(s.rec,new Date(+now+k/96*s.per*6e4));if(p&&p.position)pts.push(S.eciToEcf(p.position,g))}return pts});
+  tracks=sats.map(s=>{const pts=[];for(let k=-60;k<=60;k++){const p=pos(s,new Date(+now+k/120*s.per*6e4));if(p)pts.push([p.lon,p.lat])}return pts})}
+
+/* globe */
+const gcv=$('globeCv');let cLon=60,cLat=35,drag=null,lastT=performance.now();
+const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches,ortho=d3.geoOrthographic().clipAngle(90),grat=d3.geoGraticule10();
+function view(v,k,cx,cy){const c=cLon*D2R,p=cLat*D2R,x1=v.x*Math.cos(c)+v.y*Math.sin(c),y1=-v.x*Math.sin(c)+v.y*Math.cos(c);
+  const x2=x1*Math.cos(p)+v.z*Math.sin(p),z2=-x1*Math.sin(p)+v.z*Math.cos(p);return {x:cx+y1*k,y:cy-z2*k,hid:x2<0&&Math.hypot(y1,z2)<RE}}
+function drawGlobe(){
+  const [c,W,H]=fit(gcv),cx=W/2,cy=H/2,R=Math.min(W,H)/2*0.86*RE/(RE+560),k=R/RE;c.clearRect(0,0,W,H);
+  const halo=c.createRadialGradient(cx,cy,R*.9,cx,cy,R*1.25);halo.addColorStop(0,'rgba(255,125,92,.18)');halo.addColorStop(1,'rgba(255,125,92,0)');c.fillStyle=halo;c.fillRect(0,0,W,H);
+  const ring=front=>{sats.forEach((s,i)=>{if(!vis(s))return;c.strokeStyle=s.col;c.globalAlpha=front?(sel===i?.95:.28):.09;c.lineWidth=sel===i?2:1;c.beginPath();let pen=false;
+    for(const v of rings[i]||[]){const q=view(v,k,cx,cy),ok=front?!q.hid:q.hid;if(ok){pen?c.lineTo(q.x,q.y):c.moveTo(q.x,q.y);pen=true}else pen=false}c.stroke()});c.globalAlpha=1};
+  ring(false);ortho.scale(R).translate([cx,cy]).rotate([-cLon,-cLat]);const path=d3.geoPath(ortho,c);
+  const sea=c.createRadialGradient(cx-R*.35,cy-R*.35,R*.1,cx,cy,R);sea.addColorStop(0,'#14303f');sea.addColorStop(1,'#071119');
+  c.beginPath();path({type:'Sphere'});c.fillStyle=sea;c.fill();c.beginPath();path(grat);c.strokeStyle='rgba(147,168,182,.13)';c.lineWidth=.6;c.stroke();
+  if(land){c.beginPath();path(land);c.fillStyle='#21404f';c.fill();c.strokeStyle='rgba(233,240,244,.18)';c.stroke()}
+  c.beginPath();path({type:'Sphere'});c.strokeStyle='rgba(255,125,92,.45)';c.lineWidth=1.2;c.stroke();ring(true);
+  sats.forEach((s,i)=>{const p=P[i];if(!p||!vis(s))return;const q=view(p.ecf,k,cx,cy);if(q.hid)return;c.fillStyle=s.col;c.beginPath();c.arc(q.x,q.y,sel===i?6:3.5,0,7);c.fill();
+    if(sel===i){c.strokeStyle='#fff';c.lineWidth=1.5;c.stroke();c.font='500 13px "IBM Plex Sans"';c.fillStyle='#e9f0f4';c.fillText(s.name,q.x+9,q.y-8)}})}
+gcv.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];gcv.setPointerCapture(e.pointerId);gcv.parentNode.style.cursor='grabbing'});
+gcv.addEventListener('pointermove',e=>{if(!drag)return;cLon-=(e.clientX-drag[0])*.35;cLat=Math.max(-85,Math.min(85,cLat+(e.clientY-drag[1])*.35));drag=[e.clientX,e.clientY]});
+const endDrag=()=>{drag=null;gcv.parentNode.style.cursor=''};gcv.addEventListener('pointerup',endDrag);gcv.addEventListener('pointercancel',endDrag);
+
+/* history chart */
+const hcv=$('histCv'),tip=$('tip');let hq='hm',hc='l',hHit=[];
+const colS=s=>hc==='l'?colL(s.lk):d3.interpolateRainbow((s.num%32)/32*0.9+0.05);
+function drawHist(){
+  const [c,W,H]=fit(hcv),m={l:52,r:14,t:14,b:30};c.clearRect(0,0,W,H);
+  const show=series.filter(s=>s.rows.length&&(!s.dec||$('optDec').checked)&&(!filt||s.lk===filt));
+  const all=show.flatMap(s=>s.rows);const total=all.length;
+  $('histEmpty').hidden=!(show.every(s=>s.rows.length<2));
+  $('histEmpty').textContent='Архів ще наповнюється: поки є лише по одному набору елементів на апарат. Нові точки додаються кожні 6 годин, а всю історію з дня запуску можна одноразово завантажити зі Space-Track.';
+  if(!total)return;
+  let [t0,t1]=d3.extent(all,d=>d.t);if(+t0===+t1){t0=new Date(+t0-864e5);t1=new Date(+t1+864e5)}
+  const [y0,y1]=d3.extent(all,d=>d[hq]),pad=Math.max(5,(y1-y0)*.06);
+  const x=d3.scaleUtc([t0,t1],[m.l,W-m.r]),y=d3.scaleLinear([y0-pad,y1+pad],[H-m.b,m.t]).nice();
+  c.font='13px "IBM Plex Sans"';c.fillStyle='#93a8b6';c.strokeStyle='rgba(147,168,182,.15)';c.lineWidth=1;
+  y.ticks(W<520?4:6).forEach(v=>{const yy=Math.round(y(v))+.5;c.beginPath();c.moveTo(m.l,yy);c.lineTo(W-m.r,yy);c.stroke();c.textAlign='right';c.fillText(v,m.l-8,yy+4)});
+  c.textAlign='center';const xf=d3.utcFormat((t1-t0)<4*864e5?'%d.%m %H:%M':(t1-t0)>400*864e5?'%m.%Y':'%d.%m');x.ticks(W<520?3:6).forEach(v=>c.fillText(xf(v),x(v),H-8));
+  c.textAlign='left';c.fillText('км',4,m.t+4);
+  hHit=[];
+  const draw=s=>{const on=sel!=null&&sats[sel]?.norad===s.norad;c.strokeStyle=c.fillStyle=colS(s);c.globalAlpha=sel==null?.8:(on?1:.18);c.lineWidth=on?2.4:1.3;c.setLineDash(s.dec?[4,3]:[]);
+    c.beginPath();s.rows.forEach((d,j)=>{const px=x(d.t),py=y(d[hq]);j?c.lineTo(px,py):c.moveTo(px,py);hHit.push([px,py,s,d])});c.stroke();
+    if(s.rows.length<3)s.rows.forEach(d=>{c.beginPath();c.arc(x(d.t),y(d[hq]),2.5,0,7);c.fill()});c.setLineDash([]);c.globalAlpha=1};
+  show.filter(s=>!(sel!=null&&sats[sel]?.norad===s.norad)).forEach(draw);const ss=show.find(s=>sel!=null&&sats[sel]?.norad===s.norad);if(ss)draw(ss);
+}
+function nearest(e){const r=hcv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;let b=null,bd=18;for(const h of hHit){const d=Math.hypot(h[0]-mx,h[1]-my);if(d<bd){bd=d;b=h}}return b}
+hcv.addEventListener('pointermove',e=>{const h=nearest(e);if(!h){tip.hidden=true;return}const [px,py,s,d]=h;tip.hidden=false;
+  tip.innerHTML=`<b>${esc(s.name)}</b><br>${esc(d.t.toISOString().slice(0,16).replace('T',' '))} UTC<br>${d[hq].toFixed(1)} км`;
+  const W=hcv.clientWidth;tip.style.left=Math.min(px+12,W-170)+'px';tip.style.top=Math.max(0,py-64)+'px'});
+hcv.addEventListener('pointerleave',()=>tip.hidden=true);
+hcv.addEventListener('click',e=>{const h=nearest(e);if(!h)return;const i=sats.findIndex(s=>s.norad===h[2].norad);if(i>=0)select(i)});
+document.querySelectorAll('[data-q]').forEach(b=>b.addEventListener('click',()=>{hq=b.dataset.q;document.querySelectorAll('[data-q]').forEach(x=>x.setAttribute('aria-pressed',x===b));drawHist()}));
+document.querySelectorAll('[data-c]').forEach(b=>b.addEventListener('click',()=>{hc=b.dataset.c;document.querySelectorAll('[data-c]').forEach(x=>x.setAttribute('aria-pressed',x===b));drawHist()}));
+$('optDec').addEventListener('change',drawHist);
+
+/* map */
+const mcv=$('mapCv'),eq=d3.geoEquirectangular(),circ=d3.geoCircle();
+const footDeg=h=>{const e=25*D2R;return (Math.acos(RE/(RE+h)*Math.cos(e))-e)/D2R};
+function drawMap(){
+  const [c,W,H]=fit(mcv);eq.scale(W/(2*Math.PI)).translate([W/2,H/2]);const path=d3.geoPath(eq,c);
+  c.fillStyle='#0b1a25';c.fillRect(0,0,W,H);c.beginPath();path(grat);c.strokeStyle='rgba(147,168,182,.12)';c.lineWidth=.6;c.stroke();
+  if(land){c.beginPath();path(land);c.fillStyle='#1d3a49';c.fill()}
+  const order=sats.map((s,i)=>i).filter(i=>vis(sats[i])).sort((a,b)=>(a===sel)-(b===sel));
+  if($('optFoot').checked)order.forEach(i=>{const p=P[i];if(!p)return;c.beginPath();path(circ.center([p.lon,p.lat]).radius(footDeg(p.h))());c.fillStyle=sats[i].col+'14';c.fill();c.strokeStyle=sats[i].col+'55';c.lineWidth=.8;c.stroke()});
+  if($('optTrack').checked)order.forEach(i=>{const t=tracks[i];if(!t)return;c.beginPath();c.strokeStyle=sats[i].col;c.globalAlpha=sel===i?.95:(sel==null?.35:.15);c.lineWidth=sel===i?2:1;
+    t.forEach((p,j)=>{const[x,y]=eq(p);(j&&Math.abs(p[0]-t[j-1][0])<180)?c.lineTo(x,y):c.moveTo(x,y)});c.stroke();c.globalAlpha=1});
+  c.font='500 12px "IBM Plex Sans"';
+  order.forEach(i=>{const p=P[i];if(!p)return;const[x,y]=eq([p.lon,p.lat]);c.fillStyle=sats[i].col;c.beginPath();c.arc(x,y,sel===i?6:4,0,7);c.fill();c.strokeStyle='#08121b';c.lineWidth=1.5;c.stroke();
+    if(sel===i||$('optLabels').checked){c.fillStyle='#e9f0f4';c.fillText(sel===i?sats[i].name:String(sats[i].num),x+7,y-6)}})}
+mcv.addEventListener('click',e=>{const r=mcv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;let best=null,bd=16;
+  sats.forEach((s,i)=>{const p=P[i];if(!p||!vis(s))return;const[x,y]=eq([p.lon,p.lat]),d=Math.hypot(x-mx,y-my);if(d<bd){bd=d;best=i}});select(best)});
+['optTrack','optFoot','optLabels'].forEach(id=>$(id).addEventListener('change',drawMap));
+seg.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;filt=b.dataset.l;seg.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));if(sel!=null&&!vis(sats[sel]))sel=null;drawMap();drawHist();showSel()});
+
+function showSel(){const el=$('sel');if(sel==null){el.innerHTML='<span>Нічого не вибрано — натисніть на точку на карті, лінію на графіку або рядок у таблиці.</span>';return}
+  const s=sats[sel],p=P[sel];if(!p)return;const ll=(v,a,b)=>Math.abs(v).toFixed(2)+'° '+(v>=0?a:b);
+  el.innerHTML=`<span><b>${esc(s.name)}</b> · NORAD ${s.norad}</span><span>Широта <b>${ll(p.lat,'пн.','пд.')}</b></span><span>Довгота <b>${ll(p.lon,'сх.','зх.')}</b></span><span>Висота <b>${p.h.toFixed(0)} км</b></span><span>Швидкість <b>${p.v.toFixed(2)} км/с</b></span>`}
+
+/* altitude now */
+let altSort='n';const X0=300,X1=Math.max(540,Math.ceil(d3.max(sats,s=>s.ha)/20)*20+10),px=v=>((Math.max(X0,Math.min(X1,v))-X0)/(X1-X0)*100).toFixed(2)+'%';
+function drawAlt(){
+  const list=[...sats].sort((a,b)=>altSort==='n'?a.num-b.num:b.hm-a.hm);
+  $('alts').innerHTML=list.map(s=>`<div class="arow${sel===s.i?' on':''}" data-i="${s.i}" tabindex="0" role="button" aria-label="${esc(s.name)}, ${s.hm.toFixed(0)} км"><span class="n">№ ${s.num}</span><span class="trk"><s style="left:${px(s.hp)};width:calc(${px(s.ha)} - ${px(s.hp)} + 2px);background:${s.col}"></s><i style="left:${px(s.hm)};background:${s.col}"></i></span><span class="v${s.low?' low':''}">${s.hm.toFixed(0)} км</span></div>`).join('');
+  $('axis').innerHTML=d3.range(X0,X1-20,50).filter(v=>Math.abs(v-workAlt)>25).map(v=>`<span style="left:${px(v)}">${v}</span>`).join('')+`<span style="left:${px(workAlt)};color:#e9f0f4">${workAlt} км</span>`;
+  const box=$('alts');let t=box.parentNode.querySelector('.tgt');if(!t){t=document.createElement('div');t.className='tgt';box.parentNode.appendChild(t)}
+  const r=box.querySelector('.trk');if(r){const bl=box.parentNode.getBoundingClientRect(),tr=r.getBoundingClientRect();t.style.left=(tr.left-bl.left+tr.width*(workAlt-X0)/(X1-X0))+'px'}
+  $('altTitle').textContent=`${onWork} з ${sats.length} апаратів уже на робочій орбіті ≈${workAlt} км`}
+$('alts').addEventListener('click',e=>{const r=e.target.closest('.arow');if(r)select(+r.dataset.i)});
+$('alts').addEventListener('keydown',e=>{const r=e.target.closest('.arow');if(r&&(e.key==='Enter'||e.key===' ')){e.preventDefault();select(+r.dataset.i)}});
+document.querySelectorAll('[data-s]').forEach(b=>b.addEventListener('click',()=>{altSort=b.dataset.s;document.querySelectorAll('[data-s]').forEach(x=>x.setAttribute('aria-pressed',x===b));drawAlt()}));
+
+/* table */
+const COLS=[['Апарат','num',s=>esc(s.name)],['NORAD','norad',s=>s.norad],['Запуск','launch',s=>`<i class="dot" style="background:${s.col}"></i>${esc(dDate(L[s.lk]?.date))}`],
+ ['Висота, км','hm',s=>`<span class="${s.low?'low':''}">${s.hm.toFixed(1)}</span>`],['Перигей, км','hp',s=>s.hp.toFixed(1)],['Апогей, км','ha',s=>s.ha.toFixed(1)],
+ ['Темп, км/добу','rate',s=>s.rate==null?'—':(s.rate>0?'+':'')+s.rate.toFixed(2)],['Нахил, °','inc',s=>s.inc.toFixed(3)],['Період, хв','per',s=>s.per.toFixed(2)],
+ ['Наборів','nset',s=>s.nset],['Епоха','epoch',s=>s.epoch.toISOString().slice(5,16).replace('T',' ')]];
+let tSort='num',tDir=1;
+function drawTable(){
+  $('tbl').tHead.rows[0].innerHTML=COLS.map(([h,k])=>`<th data-k="${k}"${k===tSort?` aria-sort="${tDir>0?'ascending':'descending'}"`:''}>${h}</th>`).join('');
+  $('tbl').tBodies[0].innerHTML=[...sats].sort((a,b)=>((a[tSort]??-1e9)-(b[tSort]??-1e9))*tDir).map(s=>`<tr data-i="${s.i}" tabindex="0" class="${sel===s.i?'on':''}">${COLS.map(c=>`<td>${c[2](s)}</td>`).join('')}</tr>`).join('')}
+$('tbl').tHead.addEventListener('click',e=>{const th=e.target.closest('th');if(!th)return;const k=th.dataset.k;tDir=k===tSort?-tDir:1;tSort=k;drawTable()});
+$('tbl').tBodies[0].addEventListener('click',e=>{const tr=e.target.closest('tr');if(tr)select(+tr.dataset.i)});
+$('tbl').tBodies[0].addEventListener('keydown',e=>{const tr=e.target.closest('tr');if(tr&&e.key==='Enter')select(+tr.dataset.i)});
+
+function select(i){sel=(i==null||i===sel)?null:i;if(sel!=null){const p=P[sel];if(p){cLon=p.lon;cLat=Math.max(-60,Math.min(60,p.lat))}
+  if(filt&&!vis(sats[sel])){filt='';seg.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.l===''))}}
+  drawAlt();drawTable();drawMap();drawHist();showSel()}
+
+tick();slow();drawAlt();drawTable();drawMap();drawHist();
+let lastSec=0,lastSlow=Date.now();
+function frame(t){const dt=t-lastT;lastT=t;if(!drag&&!reduce&&sel==null)cLon+=dt*.004;
+  if(t-lastSec>1000){lastSec=t;tick();drawMap();if(Date.now()-lastSlow>30000){lastSlow=Date.now();slow()}}
+  drawGlobe();requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+const ro=new ResizeObserver(()=>{drawMap();drawAlt();drawHist()});ro.observe($('mapFig'));ro.observe($('alts'));ro.observe($('histFig'));
+
+/* land outlines: Natural Earth 1:110m via world-atlas */
+fetch('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/land-110m.json').then(r=>r.json()).then(t=>{
+  const [sx,sy]=t.transform.scale,[tx,ty]=t.transform.translate;
+  const arcs=t.arcs.map(a=>{let x=0,y=0;return a.map(p=>{x+=p[0];y+=p[1];return [x*sx+tx,y*sy+ty]})});
+  const ring=r=>{let o=[];r.forEach((i,k)=>{const a=i<0?arcs[~i].slice().reverse():arcs[i];o=o.concat(k?a.slice(1):a)});return o};
+  const polys=[];t.objects.land.geometries.forEach(g=>(g.type==='Polygon'?[g.arcs]:g.arcs).forEach(p=>polys.push(p.map(ring))));
+  land={type:'MultiPolygon',coordinates:polys};drawMap()}).catch(()=>{});
+})();
+</script>
+</body>
+</html>
